@@ -1,0 +1,29 @@
+{
+  "name": "nox",
+  "version": "1.0.0",
+  "private": true,
+  "description": "NØX — Private. Local. Connected. LAN-only file sharing.",
+  "workspaces": [
+    "client",
+    "server"
+  ],
+  "scripts": {
+    "dev": "concurrently -n server,client -c yellow,cyan \"npm run dev -w server\" \"npm run dev -w client\"",
+    "build": "npm run build -w client && npm run build -w server",
+    "start": "node scripts/start.js",
+    "typecheck": "npm run typecheck -w client && npm run typecheck -w server",
+    "status": "node scripts/status.js",
+    "network": "node scripts/detect-network.js",
+    "health": "node scripts/health-check.js",
+    "service:install": "node scripts/service-cmd.js install",
+    "service:uninstall": "node scripts/service-cmd.js uninstall",
+    "service:start": "node scripts/service-cmd.js start",
+    "service:stop": "node scripts/service-cmd.js stop",
+    "service:restart": "node scripts/service-cmd.js restart",
+    "service:status": "node scripts/service-cmd.js status"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0",
+    "node-windows": "^1.0.0-beta.8"
+  }
+}

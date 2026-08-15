@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=NØX Browser Launcher
+Exec=node scripts/open-dashboard.js
+Icon=browser
+Comment=Opens the NØX Root Server dashboard when the desktop environment starts.
+Terminal=false
+Categories=Network;Utility;
+X-GNOME-Autostart-enabled=true

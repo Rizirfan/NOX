@@ -1,0 +1,20 @@
+node_modules/
+dist/
+.env
+*.log
+
+# NØX runtime data (settings + activity log)
+server/data/
+
+# NØX data store (db, shared files, received transfers)
+nox-data/
+
+# Uploaded files stay on the local server and are never committed to git
+shared/*
+!shared/.gitkeep
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
