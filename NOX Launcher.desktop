@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=NOX Launcher
+Comment=Start NØX in Development Mode
+Exec="/media/irfan/DATA/VS code projects/NOX/start-dev.sh"
+Icon=nox
+Terminal=true
+Categories=Network;

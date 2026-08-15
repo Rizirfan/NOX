@@ -21,7 +21,7 @@ import Folders from './pages/Files';
 import Permissions from './pages/Settings'; 
 
 function Shell() {
-  const { view, role, setupRequired, checkAuth, currentMovie, closeCinema } = useStore();
+  const { view, role, setupRequired, checkAuth, currentMovie, closeCinema, setRole } = useStore();
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   useEffect(() => {
@@ -85,6 +85,7 @@ function Shell() {
       <Sidebar
         open={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
+        onAdminLogin={() => setRole('PENDING')}
       />
       <div className="main">
         <Header onOpenMenu={() => setSidebarOpen(true)} />
