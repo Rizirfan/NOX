@@ -20,7 +20,11 @@
     "service:start": "node scripts/service-cmd.js start",
     "service:stop": "node scripts/service-cmd.js stop",
     "service:restart": "node scripts/service-cmd.js restart",
-    "service:status": "node scripts/service-cmd.js status"
+    "service:status": "node scripts/service-cmd.js status",
+    "launcher:install": "node scripts/install-launcher.js",
+    "launcher:install:linux": "node scripts/install-launcher.js linux",
+    "launcher:install:windows": "node scripts/install-launcher.js windows",
+    "launcher:remove": "node scripts/install-launcher.js remove"
   },
   "devDependencies": {
     "concurrently": "^9.1.0",
