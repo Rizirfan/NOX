@@ -152,6 +152,24 @@ export function filesRouter(io: Server): Router {
     }
   });
 
+  router.get('/:id/stream.mp4', async (req, res) => {
+    try {
+      const file = await fileService.getFile(req.params.id);
+      if (!file) {
+        res.status(404).json({ error: 'File not found' });
+        return;
+      }
+      if (!fs.existsSync(file.physicalPath)) {
+        res.status(404).json({ error: 'Physical file not found' });
+        return;
+      }
+      const mimeType = getMimeType(file.name);
+      serveRange(req, res, file.physicalPath, file.size, mimeType, { contentDisposition: false });
+    } catch (err: any) {
+      res.status(400).json({ error: 'Invalid file request' });
+    }
+  });
+
   router.get('/:id/download', async (req, res) => {
     try {
       const file = await fileService.getFile(req.params.id);

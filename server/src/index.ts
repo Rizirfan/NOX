@@ -21,6 +21,7 @@ import settingsRouter from './routes/settings';
 import authRouter from './routes/auth';
 import rootRouter from './routes/root';
 import clientRouter from './routes/client';
+import bbosRouter from './routes/bbos';
 import { filesRouter } from './routes/files';
 import { moviesRouter } from './routes/movies';
 
@@ -82,6 +83,31 @@ app.use('/api/transfers', requireApprovedDevice, transfersRouter);
 
 app.use('/api', (_req, res) => {
   res.status(404).json({ error: 'Not found' });
+});
+
+// NØX Retro — server-rendered UI for legacy browsers (BlackBerry OS 6/7, etc.)
+app.use('/bbos', bbosRouter);
+
+// Auto-send BlackBerry OS 6/7 browsers to the lightweight UI.
+function isBbosBrowser(userAgent: string): boolean {
+  const s = (userAgent || '').toLowerCase();
+  if (!/blackberry/.test(s)) return false;
+  if (/bb10|playbook|blackberry10/.test(s)) return false;
+  const m = s.match(/version\/(\d+)\./);
+  const v = m ? parseInt(m[1], 10) : 0;
+  return (v >= 1 && v <= 7) || /profile\/midp/.test(s);
+}
+
+app.use((req, res, next) => {
+  if (req.path.startsWith('/api/') || req.path.startsWith('/bbos')) {
+    next();
+    return;
+  }
+  if (isBbosBrowser(req.headers['user-agent'] || '')) {
+    res.redirect(302, '/bbos');
+    return;
+  }
+  next();
 });
 
 if (fs.existsSync(CLIENT_DIST_DIR)) {

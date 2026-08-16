@@ -78,6 +78,37 @@ class DeviceService {
     return record;
   }
 
+  /**
+   * Registers (or re-registers) a device over plain HTTP — used by legacy/browser
+   * clients (e.g. BlackBerry OS 7) that cannot open a Socket.IO connection.
+   * Unlike `join`, this only upserts the database row and never marks the device
+   * as ONLINE, so the device shows up in the list but not as a live socket peer.
+   */
+  async registerHttp(deviceId: string, name: string, ip: string): Promise<DeviceRecord> {
+    const now = new Date().toISOString();
+    const clean = (name || '').trim().slice(0, 40) || 'BlackBerry 9720';
+
+    let row = await dbGet<any>('SELECT * FROM devices WHERE id = ?', [deviceId]);
+    if (!row) {
+      const settings = settingsService.get();
+      const approvedStatus = settings.requireApproval ? 0 : 1;
+      await dbRun(
+        `INSERT INTO devices (id, deviceName, deviceType, ipAddress, socketId, status, approved, blocked, createdAt, lastSeen)
+         VALUES (?, ?, 'Unknown', ?, '', 'OFFLINE', ?, 0, ?, ?)`,
+        [deviceId, clean, ip, approvedStatus, now, now]
+      );
+    } else {
+      await dbRun(
+        'UPDATE devices SET deviceName = ?, ipAddress = ?, lastSeen = ? WHERE id = ?',
+        [clean, ip, now, deviceId]
+      );
+    }
+
+    const record = await this.get(deviceId);
+    if (!record) throw new Error('Failed to register device');
+    return record;
+  }
+
   async leave(socketId: string): Promise<DeviceRecord | null> {
     const deviceId = this.socketToDevice.get(socketId);
     if (!deviceId) return null;

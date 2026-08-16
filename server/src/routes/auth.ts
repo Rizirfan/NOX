@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { Router } from 'express';
 import { authService, hashPassword, verifyPassword, createSession, destroySession, SESSION_TOKEN_KEY } from '../services/authService';
 import { settingsService } from '../services/settingsService';
@@ -51,6 +52,31 @@ router.get('/device-status', async (req, res) => {
       registered: true,
       approved: dev.approved,
       blocked: dev.blocked,
+    });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Register a device over plain HTTP (used by legacy/browser clients that
+// cannot open a Socket.IO connection, e.g. the BlackBerry OS 7 web UI).
+router.post('/device-register', simpleRateLimit(30, 60_000), async (req, res) => {
+  try {
+    const body = (req.body ?? {}) as { deviceId?: unknown; name?: unknown };
+    const deviceId =
+      typeof body.deviceId === 'string' && body.deviceId.trim()
+        ? body.deviceId.trim()
+        : crypto.randomUUID();
+    const name = typeof body.name === 'string' ? body.name : '';
+    const ip = (req.ip || 'unknown').replace(/^::ffff:/, '');
+
+    const record = await deviceService.registerHttp(deviceId, name, ip);
+    res.json({
+      deviceId: record.deviceId,
+      name: record.name,
+      registered: true,
+      approved: record.approved,
+      blocked: record.blocked,
     });
   } catch (err: any) {
     res.status(500).json({ error: err.message });

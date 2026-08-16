@@ -145,6 +145,12 @@ export default function Login({ onSuccess }: LoginProps) {
             </button>
           </div>
         )}
+
+        <div style={{ marginTop: '18px', textAlign: 'center', borderTop: '1px solid var(--border)', paddingTop: '14px' }}>
+          <a href="/bbos" style={{ color: 'var(--text-muted)', fontSize: '12px', textDecoration: 'none' }}>
+            Using an older device? Open the lite web UI &rarr;
+          </a>
+        </div>
       </div>
     </div>
   );

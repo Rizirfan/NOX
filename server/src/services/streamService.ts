@@ -5,9 +5,20 @@ import type { Request, Response } from 'express';
  * Serves a file with HTTP Range support for streaming (video/audio).
  * Responds with 206 partial content when a Range header is present,
  * otherwise streams the whole file inline.
+ *
+ * `opts.contentDisposition` defaults to true; pass false to omit the
+ * Content-Disposition header (some older device media players reject it).
  */
-export function serveRange(req: Request, res: Response, filePath: string, size: number, mimeType: string): void {
+export function serveRange(
+  req: Request,
+  res: Response,
+  filePath: string,
+  size: number,
+  mimeType: string,
+  opts?: { contentDisposition?: boolean }
+): void {
   const range = req.headers.range;
+  const cd = opts?.contentDisposition !== false ? 'inline' : undefined;
 
   if (range) {
     const parts = range.replace(/bytes=/, '').split('-');
@@ -28,7 +39,7 @@ export function serveRange(req: Request, res: Response, filePath: string, size: 
       'Accept-Ranges': 'bytes',
       'Content-Length': chunksize,
       'Content-Type': mimeType,
-      'Content-Disposition': 'inline',
+      ...(cd ? { 'Content-Disposition': cd } : {}),
     });
     fileStream.pipe(res);
   } else {
@@ -36,7 +47,7 @@ export function serveRange(req: Request, res: Response, filePath: string, size: 
       'Content-Length': size,
       'Content-Type': mimeType,
       'Accept-Ranges': 'bytes',
-      'Content-Disposition': 'inline',
+      ...(cd ? { 'Content-Disposition': cd } : {}),
     });
     fs.createReadStream(filePath).pipe(res);
   }

@@ -2,15 +2,17 @@ import fs from 'fs';
 import path from 'path';
 import { Router } from 'express';
 import multer from 'multer';
-import type { Request } from 'express';
+import type { Request, Response } from 'express';
 import type { Server } from 'socket.io';
 import { requireApprovedDevice, requireRoot, simpleRateLimit } from '../middleware/auth';
 import { movieService, toMovieItem } from '../services/movieService';
+import { fileService } from '../services/fileService';
 import { playbackService } from '../services/playbackService';
 import { activityService } from '../services/activityService';
 import { settingsService } from '../services/settingsService';
 import { serveRange } from '../services/streamService';
 import { INCOMING_DIR } from '../config';
+import { getBbosCompatibility, transcodeToBbos } from '../services/transcodeService';
 
 function getDeviceId(req: Request): string | null {
   if (req.device?.deviceId) return req.device.deviceId;
@@ -110,6 +112,59 @@ export function moviesRouter(io: Server): Router {
     }
   );
 
+  // Convert any shared file or library movie into a BlackBerry OS-friendly MP4
+  // (H.264 Constrained Baseline, max 480px wide, AAC). Root only.
+  router.post('/transcode', requireRoot, simpleRateLimit(10, 60_000), async (req, res) => {
+    try {
+      const body = (req.body ?? {}) as { sourceFileId?: unknown; sourceMovieId?: unknown };
+      let sourcePath: string | null = null;
+      let title = '';
+
+      if (typeof body.sourceMovieId === 'string' && body.sourceMovieId) {
+        const movie = await movieService.get(body.sourceMovieId);
+        if (!movie) {
+          res.status(404).json({ error: 'Movie not found' });
+          return;
+        }
+        sourcePath = movie.physicalPath;
+        title = movie.name;
+      } else if (typeof body.sourceFileId === 'string' && body.sourceFileId) {
+        const file = await fileService.getFile(body.sourceFileId);
+        if (!file) {
+          res.status(404).json({ error: 'File not found' });
+          return;
+        }
+        sourcePath = file.physicalPath;
+        title = file.name;
+      }
+
+      if (!sourcePath) {
+        res.status(400).json({ error: 'sourceFileId or sourceMovieId is required' });
+        return;
+      }
+
+      const compat = await getBbosCompatibility(sourcePath);
+      if (compat.tag === 'ok') {
+        res.status(400).json({ error: 'This file is already BlackBerry-compatible' });
+        return;
+      }
+
+      const out = await transcodeToBbos(sourcePath, title);
+      const list = await movieService.list();
+      const added = list.find((m) => m.physicalPath === out.path);
+      await activityService.add(
+        'settings',
+        `Converted ${title} for BlackBerry (${out.name})`,
+        null,
+        req.ip
+      );
+      io.emit('movies:update', (await movieService.list()).map(toMovieItem));
+      res.json(added ? toMovieItem(added) : { ok: true, name: out.name, size: out.size });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
   router.delete('/:id', requireRoot, async (req, res) => {
     try {
       const movie = await movieService.get(req.params.id);
@@ -126,7 +181,7 @@ export function moviesRouter(io: Server): Router {
     }
   });
 
-  router.get('/:id/stream', requireApprovedDevice, async (req, res) => {
+  const streamMovie = async (req: Request, res: Response): Promise<void> => {
     try {
       const movie = await movieService.get(req.params.id);
       if (!movie) {
@@ -141,11 +196,15 @@ export function moviesRouter(io: Server): Router {
       if (!req.headers.range) {
         await activityService.add('download', `Streamed ${movie.name}`, getDeviceId(req), req.ip);
       }
-      serveRange(req, res, movie.physicalPath, movie.size, movie.mimeType);
+      const viaMp4Alias = req.path.endsWith('.mp4');
+      serveRange(req, res, movie.physicalPath, movie.size, movie.mimeType, { contentDisposition: !viaMp4Alias });
     } catch (err: any) {
       res.status(400).json({ error: 'Invalid stream request' });
     }
-  });
+  };
+
+  router.get('/:id/stream', requireApprovedDevice, streamMovie);
+  router.get('/:id/stream.mp4', requireApprovedDevice, streamMovie);
 
   router.get('/:id/download', requireApprovedDevice, async (req, res) => {
     try {
