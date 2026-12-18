@@ -39,6 +39,7 @@ app.use(
   })
 );
 app.use(express.json({ limit: '1mb' }));
+app.use(express.urlencoded({ extended: false, limit: '1mb' }));
 
 import { getNetworkAddresses } from './services/networkService';
 

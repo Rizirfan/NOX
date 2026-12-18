@@ -81,12 +81,14 @@ export function filesRouter(io: Server): Router {
 
         const folderId = (req.body.folderId as string) || 'shared'; // Or resolve folder
         const items = [];
-        
+
         try {
           for (const tempName of names) {
             const tempPath = path.join(INCOMING_DIR, tempName);
-            const originalName = tempName.slice(String(Date.now()).length + 1);
-            
+            // tempName format is "<timestamp>-<sanitizedOriginalName>"
+            const dash = tempName.indexOf('-');
+            const originalName = dash >= 0 ? tempName.slice(dash + 1) : tempName;
+
             const record = await fileService.addFile({
               folderId,
               name: originalName,
@@ -95,14 +97,18 @@ export function filesRouter(io: Server): Router {
               tempPath,
               uploadedBy: req.device?.deviceId || 'CLIENT',
             });
-            
+
             items.push(toFileItem(record));
             await activityService.add('upload', `Uploaded ${record.name}`, req.device?.deviceId || null, req.ip);
           }
-          
+
           await emitFilesUpdate(io, folderId);
           res.json({ files: items });
         } catch (uploadErr: any) {
+          // Clean up any temp files left behind on failure
+          for (const tempName of names) {
+            try { fs.unlinkSync(path.join(INCOMING_DIR, tempName)); } catch { /* ignore */ }
+          }
           res.status(500).json({ error: uploadErr.message });
         }
       });

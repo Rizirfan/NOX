@@ -2,6 +2,14 @@ import type { NextFunction, Request, Response } from 'express';
 import { getSession, SESSION_TOKEN_KEY } from '../services/authService';
 import { deviceService } from '../services/deviceService';
 
+const DEVICE_COOKIE = 'nox_did';
+
+function getCookie(req: Request, name: string): string | null {
+  const raw = req.headers.cookie || '';
+  const match = raw.match(new RegExp(`(?:^|; )${name}=([^;]*)`));
+  return match ? decodeURIComponent(match[1]) : null;
+}
+
 // Extend Request interface to include session and device details
 declare global {
   namespace Express {
@@ -56,8 +64,11 @@ export async function requireApprovedDevice(req: Request, res: Response, next: N
     }
   }
 
-  // Otherwise validate deviceId
-  const deviceId = req.headers['x-device-id'] || req.query.deviceId;
+  // Otherwise validate deviceId (header, query, or BBOS cookie)
+  const deviceId =
+    req.headers['x-device-id'] ||
+    req.query.deviceId ||
+    getCookie(req, DEVICE_COOKIE);
   if (!deviceId || typeof deviceId !== 'string') {
     res.status(401).json({ error: 'Access denied — X-Device-Id header required' });
     return;

@@ -1,11 +1,15 @@
 import { Router } from 'express';
 import crypto from 'crypto';
+import fs from 'fs';
+import path from 'path';
+import multer from 'multer';
 import { settingsService } from '../services/settingsService';
 import { deviceService } from '../services/deviceService';
 import { fileService, toFileItem } from '../services/fileService';
 import { movieService, toMovieItem } from '../services/movieService';
 import { playbackService } from '../services/playbackService';
 import { activityService } from '../services/activityService';
+import { INCOMING_DIR } from '../config';
 import {
   authService,
   createSession,
@@ -15,7 +19,7 @@ import {
   SESSION_TOKEN_KEY,
 } from '../services/authService';
 import { getBbosCompatibility, transcodeToBbos } from '../services/transcodeService';
-import { RetroContext, notice } from '../legacy/render';
+import { RetroContext, banner, escapeHtml, layout, navBar, notice } from '../legacy/render';
 import {
   ConvertRow,
   activityPage,
@@ -203,8 +207,98 @@ router.get('/files', async (req, res) => {
       }
     }
   }
-  const body = withPendingNotice(ctx) + filesPage(retroCtx(ctx), files, tags, playable);
+  let msg = '';
+  if (req.query.ok === '1') msg = notice('ok', 'File uploaded successfully.');
+  if (req.query.err === 'nofile') msg = notice('warn', 'No file was selected.');
+  const body = msg + withPendingNotice(ctx) + filesPage(retroCtx(ctx), files, tags, playable, {
+    canUpload: !ctx.pending && !ctx.blocked,
+    deviceId: ctx.deviceId,
+  });
   res.send(body);
+});
+
+// ── Upload (BBOS-friendly HTML form) ────────────────────────────────
+
+function buildBbosUpload() {
+  const maxFileSize = settingsService.get().maxFileSize;
+  const storage = multer.diskStorage({
+    destination: (_req, _file, cb) => cb(null, INCOMING_DIR),
+    filename: (req, file, cb) => {
+      const safe = fileService.sanitizeFileName(file.originalname);
+      const unique = `${Date.now()}-${safe}`;
+      ((req as any).savedNames = (req as any).savedNames ?? []).push(unique);
+      cb(null, unique);
+    },
+  });
+  return multer({ storage, limits: { fileSize: maxFileSize, files: 20 } });
+}
+
+router.post('/upload', async (req, res) => {
+  const ctx = await resolveContext(req);
+  if (!ctx || ctx.blocked) {
+    res.redirect(302, '/bbos');
+    return;
+  }
+  if (ctx.pending) {
+    res.status(403).send(
+      layout(
+        `${banner(ctx.serverName)}${navBar('files', ctx.deviceId)}${notice('err', 'Upload blocked: this device is not approved yet. Ask the administrator to approve it from the main N&#216;X app.')}<p><a class="btn ghost" href="/bbos/files" style="display:inline-block;padding:8px 16px">Back to files</a></p>`,
+        { title: 'Not approved', context: retroCtx(ctx) }
+      )
+    );
+    return;
+  }
+
+  const upload = buildBbosUpload();
+  upload.array('files', 20)(req, res, async (err) => {
+    if (err) {
+      const msg = (err as NodeJS.ErrnoException & { code?: string }).code === 'LIMIT_FILE_SIZE'
+        ? 'File is too large for this server.'
+        : (err.message || 'Upload failed.');
+      res.status(400).send(
+        layout(
+          `${banner(ctx.serverName)}${navBar('files', ctx.deviceId)}${notice('err', escapeHtml(msg))}<p><a class="btn ghost" href="/bbos/files">Back to files</a></p>`,
+          { title: 'Upload error', context: retroCtx(ctx) }
+        )
+      );
+      return;
+    }
+
+    const names = ((req as any).savedNames as string[] | undefined) ?? [];
+    if (names.length === 0) {
+      res.redirect(302, '/bbos/files?err=nofile');
+      return;
+    }
+
+    try {
+      const folderId = 'shared';
+      for (const tempName of names) {
+        const tempPath = path.join(INCOMING_DIR, tempName);
+        const originalName = tempName.slice(tempName.indexOf('-') + 1);
+        const record = await fileService.addFile({
+          folderId,
+          name: originalName,
+          size: fs.statSync(tempPath).size,
+          mimeType: 'application/octet-stream',
+          tempPath,
+          uploadedBy: ctx.deviceId,
+        });
+        await activityService.add('upload', `Uploaded ${record.name}`, ctx.deviceId, req.ip);
+      }
+      res.redirect(302, '/bbos/files?ok=1');
+    } catch (uploadErr: any) {
+      // Clean up any leftover temp files
+      for (const tempName of names) {
+        try { fs.unlinkSync(path.join(INCOMING_DIR, tempName)); } catch { /* ignore */ }
+      }
+      res.status(500).send(
+        layout(
+          `${banner(ctx.serverName)}${navBar('files', ctx.deviceId)}${notice('err', 'Upload failed: ' + escapeHtml(uploadErr?.message || 'unknown error'))}<p><a class="btn ghost" href="/bbos/files">Back to files</a></p>`,
+          { title: 'Upload error', context: retroCtx(ctx) }
+        )
+      );
+    }
+  });
 });
 
 router.get('/movies', async (req, res) => {

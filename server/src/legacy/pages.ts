@@ -133,13 +133,32 @@ export function filesPage(
   ctx: RetroContext,
   files: FileItem[],
   bbos?: Record<string, string>,
-  playable?: Record<string, boolean>
+  playable?: Record<string, boolean>,
+  opts?: { canUpload?: boolean; deviceId?: string }
 ): string {
+  const uploadBlock = opts?.canUpload
+    ? `
+<div class="panel">
+  <h2>Upload a file</h2>
+  <p class="muted" style="margin-bottom:8px">Send a file from this device to the shared folder.</p>
+  <form method="post" action="/bbos/upload" enctype="multipart/form-data">
+    <input type="file" name="files">
+    <button type="submit" class="btn" style="margin-top:8px">Upload</button>
+  </form>
+  <p class="muted" style="margin-top:8px;font-size:12px">Large uploads may take a while on older devices. Stay on this page until it finishes.</p>
+</div>`
+    : `
+<div class="panel">
+  <h2>Upload a file</h2>
+  <p class="muted">Uploads are available after this device is approved by the administrator.</p>
+</div>`;
+
   const head = `
 ${banner(ctx.serverName)}
 ${navBar('files', ctx.deviceId)}
 <h1>Shared files</h1>
 <p class="muted">${files.length} file${files.length === 1 ? '' : 's'} in the shared folder</p>
+${uploadBlock}
 <div class="panel">
 <table class="list">
 <tr><th>Name</th><th style="width:70px">Size</th><th style="width:120px">Action</th></tr>

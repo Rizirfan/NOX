@@ -60,14 +60,17 @@ if (!fs.existsSync(serverPath)) {
   process.exit(1);
 }
 
-// Start open-dashboard helper process in background if allowed
-if (process.env.NODE_ENV === 'production' && process.env.AUTO_OPEN_DASHBOARD !== 'false') {
+// Start open-dashboard helper process in background if allowed (skip on Termux/Android/headless)
+const isTermux = Boolean(process.env.TERMUX_VERSION || process.env.PREFIX?.includes('com.termux'));
+if (!isTermux && process.env.NODE_ENV === 'production' && process.env.AUTO_OPEN_DASHBOARD !== 'false') {
   const launcherPath = path.resolve(__dirname, 'open-dashboard.js');
-  const launcher = spawn('node', [launcherPath], {
-    detached: true,
-    stdio: 'ignore'
-  });
-  launcher.unref();
+  if (fs.existsSync(launcherPath)) {
+    const launcher = spawn('node', [launcherPath], {
+      detached: true,
+      stdio: 'ignore'
+    });
+    launcher.unref();
+  }
 }
 
 // Start the server process (inherits stdio so prints banner and checks logs)

@@ -29,12 +29,12 @@ npm install
 npm run dev
 ```
 
-- **Server** starts at `http://0.0.0.0:3000`
+- **Server** starts at `http://0.0.0.0:3001`
 - **Client** (Vite) starts at `http://localhost:5173`, hot reload enabled
-- Open the app on any LAN device at **`http://<server-ip>:3000`**
+- Open the app on any LAN device at **`http://<server-ip>:3001`**
 
 > The server also serves the production client build automatically when one exists
-> (`client/dist`), so the single URL `http://<server-ip>:3000` always works.
+> (`client/dist`), so the single URL `http://<server-ip>:3001` always works.
 
 ### Production mode
 
@@ -48,6 +48,33 @@ npm start          # serves UI + API from one process on port 3000
 ```bash
 npm run typecheck  # TypeScript checks for client + server
 ```
+
+## Termux (Android mobile server)
+
+NØX can run on Android using [Termux](https://termux.dev).
+
+```bash
+pkg update
+pkg install nodejs-lts git python make clang
+git clone https://github.com/Rizirfan/NOX.git
+cd NOX
+npm install
+npm run build
+npm start
+```
+
+Or use the helper script:
+
+```bash
+bash scripts/start-termux.sh
+```
+
+Then open `http://<phone-ip>:3001` from any device on the same Wi-Fi/LAN.
+
+Notes:
+- Default port is `3001` (set `PORT=xxxx` to change).
+- Keep Termux running in the foreground, or use a Termux wake-lock/session manager for long uptime.
+- The server binds to `0.0.0.0` so other LAN devices can connect.
 
 ## Layout
 
@@ -83,7 +110,7 @@ Copy `.env.example` to `.env` in the project root to override defaults:
 
 | Variable         | Default            | Meaning                                             |
 | ---------------- | ------------------ | --------------------------------------------------- |
-| `PORT`           | `3000`             | Port the server listens on                          |
+| `PORT`           | `3001`             | Port the server listens on                          |
 | `HOST`           | `0.0.0.0`          | Bind address (keep `0.0.0.0` for LAN access)        |
 | `MAX_FILE_SIZE`  | `2147483648`       | Max upload size in bytes (default 2 GB)             |
 | `SHARED_DIR`     | `./shared`         | Shared folder path (absolute or relative to root)   |
